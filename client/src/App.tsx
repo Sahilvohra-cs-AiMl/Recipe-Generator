@@ -5,12 +5,22 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 
+import HomeRedirect from "@/pages/HomeRedirect";
+import GeneratePage from "@/pages/GeneratePage";
+import HistoryPage from "@/pages/HistoryPage";
+import RecipeDetailPage from "@/pages/RecipeDetailPage";
+import RecommendationDetailPage from "@/pages/RecommendationDetailPage";
+import AboutPage from "@/pages/AboutPage";
+
 function Router() {
   return (
     <Switch>
-      {/* Add pages below */}
-      {/* <Route path="/" component={Home}/> */}
-      {/* Fallback to 404 */}
+      <Route path="/" component={HomeRedirect} />
+      <Route path="/generate" component={GeneratePage} />
+      <Route path="/history" component={HistoryPage} />
+      <Route path="/recipes/:id" component={RecipeDetailPage} />
+      <Route path="/recommendations/:id" component={RecommendationDetailPage} />
+      <Route path="/about" component={AboutPage} />
       <Route component={NotFound} />
     </Switch>
   );
