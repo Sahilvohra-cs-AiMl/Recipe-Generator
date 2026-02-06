@@ -4,6 +4,7 @@ import OpenAI from "openai";
 import { z } from "zod";
 import { api } from "@shared/routes";
 import { storage } from "./storage";
+import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
@@ -223,6 +224,10 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  // Setup Auth first
+  await setupAuth(app);
+  registerAuthRoutes(app);
+
   app.get(api.recipes.list.path, async (_req, res) => {
     const rows = await storage.listRecipes();
     res.json(rows);
@@ -283,3 +288,4 @@ export async function registerRoutes(
   await seedDatabase();
   return httpServer;
 }
+

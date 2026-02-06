@@ -6,25 +6,38 @@ import {
   serial,
   integer,
   boolean,
+  timestamp,
+  index,
+  jsonb,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-// Existing template table
+// ============================================
+// Auth models (merged from blueprint)
+// ============================================
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)]
+);
+
 export const users = pgTable("users", {
-  id: varchar("id")
-    .primaryKey()
-    .default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
-});
-
-export type InsertUser = z.infer<typeof insertUserSchema>;
+export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
 
 // ============================================
@@ -33,6 +46,7 @@ export type User = typeof users.$inferSelect;
 
 export const recipes = pgTable("recipes", {
   id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id),
   title: text("title").notNull(),
   cuisine: text("cuisine"),
   diet: text("diet"),
@@ -45,6 +59,7 @@ export const recipes = pgTable("recipes", {
 
 export const recipeRecommendations = pgTable("recipe_recommendations", {
   id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id),
   pantryText: text("pantry_text").notNull(),
   preferencesText: text("preferences_text").notNull().default(""),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),

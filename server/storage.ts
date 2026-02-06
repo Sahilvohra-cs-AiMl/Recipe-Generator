@@ -3,17 +3,25 @@ import {
   recipes,
   recipeRecommendations,
   recommendedRecipes,
+  users,
   type CreateRecipeRequest,
   type CreateRecommendationRequest,
   type RecipeResponse,
   type RecommendationResponse,
+  type User,
+  type UpsertUser,
 } from "@shared/schema";
 import { desc, eq } from "drizzle-orm";
 
 export interface IStorage {
-  listRecipes(): Promise<RecipeResponse[]>;
+  // Auth
+  getUser(id: string): Promise<User | undefined>;
+  upsertUser(user: UpsertUser): Promise<User>;
+
+  // Recipes
+  listRecipes(userId?: string): Promise<RecipeResponse[]>;
   getRecipe(id: number): Promise<RecipeResponse | undefined>;
-  createRecipe(input: CreateRecipeRequest, generated: Omit<RecipeResponse, "id">): Promise<RecipeResponse>;
+  createRecipe(input: CreateRecipeRequest, generated: Omit<RecipeResponse, "id">, userId?: string): Promise<RecipeResponse>;
 
   createRecommendation(
     input: CreateRecommendationRequest,
@@ -27,14 +35,41 @@ export interface IStorage {
         usesOnlyPantry: boolean;
         recipe: string;
       }[];
-    }
+    },
+    userId?: string
   ): Promise<RecommendationResponse>;
   getRecommendation(id: number): Promise<RecommendationResponse | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
-  async listRecipes(): Promise<RecipeResponse[]> {
-    return await db.select().from(recipes).orderBy(desc(recipes.id));
+  // Auth implementation
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          ...userData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return user;
+  }
+
+  async listRecipes(userId?: string): Promise<RecipeResponse[]> {
+    let query = db.select().from(recipes);
+    if (userId) {
+      // @ts-ignore
+      query = query.where(eq(recipes.userId, userId));
+    }
+    return await query.orderBy(desc(recipes.id));
   }
 
   async getRecipe(id: number): Promise<RecipeResponse | undefined> {
@@ -44,9 +79,11 @@ export class DatabaseStorage implements IStorage {
 
   async createRecipe(
     _input: CreateRecipeRequest,
-    generated: Omit<RecipeResponse, "id">
+    generated: Omit<RecipeResponse, "id">,
+    userId?: string
   ): Promise<RecipeResponse> {
-    const [row] = await db.insert(recipes).values(generated).returning();
+    const data = { ...generated, userId: userId || null };
+    const [row] = await db.insert(recipes).values(data).returning();
     return row;
   }
 
@@ -62,13 +99,15 @@ export class DatabaseStorage implements IStorage {
         usesOnlyPantry: boolean;
         recipe: string;
       }[];
-    }
+    },
+    userId?: string
   ): Promise<RecommendationResponse> {
     const [created] = await db
       .insert(recipeRecommendations)
       .values({
         pantryText: rec.pantryText,
         preferencesText: rec.preferencesText,
+        userId: userId || null,
       })
       .returning();
 
@@ -133,3 +172,4 @@ export class DatabaseStorage implements IStorage {
 }
 
 export const storage = new DatabaseStorage();
+
